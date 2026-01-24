@@ -1,0 +1,52 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Terraform/Terragrunt
+.terragrunt-cache/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Decrypted secrets (never commit these)
+secrets_decrypted.yaml
+*.decrypted.*
+*.terraform.lock.hcl
+*.bak
+
+# Decrypted config files (never commit plaintext secrets)
+# SOPS-encrypted files ARE tracked in the private repo
+
+# Spec history (Claude Code)
+.specstory/
+
+# Virtual environments
+.venv/
+venv/
