@@ -1,0 +1,5 @@
+{
+  "name": "RutabagaCam",
+  "description": "A cozy, responsive video streaming interface to check in on Rutabaga the rabbit 24/7. Features time-travel seeking, live status, and a rustic aesthetic.",
+  "requestFramePermissions": []
+}

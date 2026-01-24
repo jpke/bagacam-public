@@ -1,0 +1,152 @@
+# BagaCam Infrastructure Configuration
+# Copy this file to app_config.yaml and fill in your values
+
+# Application Information
+app:
+  name: "baga"
+  version: "1.0.0"
+  description: "BagaCam - Rabbit webcam streaming application"
+
+# AWS Configuration
+aws:
+  region: "us-east-1"
+  profile: "default"
+
+# Remote State Configuration
+remote_state:
+  bucket: "your-remote-state-bucket"
+  dynamodb_table: "terraform-locks"
+  bucket_region: "us-east-1"
+  encryption: true
+
+# Domain and DNS Configuration
+domain:
+  hosted_zone: "example.com"
+  frontend_subdomain: "webcam"
+  api_subdomain: "api-webcam"
+
+# Cognito Configuration
+cognito:
+  user_pool_name: "baga-users"
+  user_pool_client_name: "baga-client"
+  identity_pool_name: "baga-identity"
+
+  password_policy:
+    minimum_length: 8
+    require_lowercase: true
+    require_uppercase: true
+    require_numbers: true
+    require_symbols: false
+    temporary_password_validity_days: 7
+
+  account_recovery:
+    email_verification_message: "Your verification code is {####}"
+    email_verification_subject: "BagaCam - Your verification code"
+
+  # Social providers
+  social_providers:
+    google:
+      enabled: true
+    facebook:
+      enabled: false
+    apple:
+      enabled: false
+
+# API Gateway Configuration
+api_gateway:
+  name: "baga-api"
+  description: "BagaCam API"
+  cors_configuration:
+    allow_credentials: true
+    allow_headers:
+      - "content-type"
+      - "x-amz-date"
+      - "authorization"
+      - "x-api-key"
+      - "x-amz-security-token"
+      - "x-amz-user-agent"
+    allow_methods:
+      - "GET"
+      - "OPTIONS"
+    allow_origins:
+      - "https://localhost:3000"
+      - "https://127.0.0.1:3000"
+    expose_headers:
+      - "date"
+      - "keep-alive"
+    max_age: 86400
+
+# Lambda Configuration
+lambda:
+  runtime: "python3.11"
+  architecture: "x86_64"
+  timeout: 30
+  memory_size: 256
+
+  environment_variables:
+    LOG_LEVEL: "INFO"
+    POWERTOOLS_SERVICE_NAME: "baga"
+    POWERTOOLS_METRICS_NAMESPACE: "BagaCam"
+
+  functions:
+    health:
+      timeout: 10
+      memory_size: 128
+
+    get_kvs_streaming_session_url:
+      timeout: 30
+      memory_size: 256
+
+# S3 Configuration
+s3:
+  frontend_hosting:
+    bucket_name_suffix: "frontend"
+    index_document: "index.html"
+    error_document: "index.html"
+
+# DynamoDB Configuration (minimal - just for user preferences)
+dynamodb:
+  billing_mode: "PAY_PER_REQUEST"
+  tables: {}
+
+# KMS Configuration
+kms:
+  key_description: "BagaCam encryption key"
+  key_usage: "ENCRYPT_DECRYPT"
+  key_spec: "SYMMETRIC_DEFAULT"
+  deletion_window_in_days: 7
+
+# SSM Parameters
+ssm:
+  parameters: {}
+
+# Kinesis Video Streams Configuration
+kinesis_video:
+  stream_name: "raspberry-pi-stream"
+  data_retention_in_hours: 24
+  device_name: "raspberry-pi"
+
+# Monitoring and Logging
+monitoring:
+  cloudwatch:
+    log_retention_days: 14
+
+  alarms:
+    lambda_error_rate_threshold: 5
+    lambda_duration_threshold: 10000
+    api_gateway_4xx_threshold: 10
+    api_gateway_5xx_threshold: 5
+
+# Security Configuration
+security:
+  waf:
+    enabled: false
+  vpc:
+    enabled: false
+
+# Tagging Strategy
+tags:
+  Project: "baga"
+  Environment: "{{ environment }}"
+  ManagedBy: "terraform"
+  Owner: "your-name"
