@@ -1,97 +1,110 @@
 # BagaCam
 
-A serverless video streaming application for live and time-travel playback from a Raspberry Pi camera.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    RPi[Raspberry Pi] -->|H.264| KVS[Kinesis Video]
-    KVS -->|HLS| Browser[React App]
-    Browser -->|JWT| API[Lambda]
-    API --> KVS
-    CDN[CloudFront] --> Browser
-```
-
-> See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed diagrams and technical documentation.
+A serverless video streaming application for live and time-travel playback from a Raspberry Pi camera, powered by AWS Kinesis Video Streams.
 
 ## Features
 
-- **Live Streaming** - Real-time video from Raspberry Pi camera via HLS
-- **Time-Travel Playback** - Browse recordings from 1-72 hours in the past
-- **Serverless Backend** - AWS Lambda functions with API Gateway
-- **OAuth Authentication** - Google sign-in via AWS Cognito
-- **Infrastructure as Code** - Terraform/Terragrunt deployment
+- **Live Streaming**: Watch real-time video from a Raspberry Pi camera
+- **Time-Travel Playback**: Seek to any point in the last 24 hours
+- **Google SSO**: Secure authentication via AWS Cognito
+- **Serverless Architecture**: Fully managed AWS infrastructure
+
+## Architecture
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed diagrams and component descriptions.
+
+```mermaid
+flowchart LR
+    Pi[Raspberry Pi] --> KVS[Kinesis Video Streams]
+    KVS --> Lambda
+    Lambda --> App[React App]
+    App --> CF[CloudFront]
+```
 
 ## Tech Stack
 
-| Layer | Technologies |
-|-------|-------------|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS, hls.js |
-| Backend | Python 3.11, AWS Lambda, API Gateway |
-| Video | AWS Kinesis Video Streams, HLS Protocol |
-| Auth | AWS Cognito, Google OAuth |
-| Hosting | S3, CloudFront |
-| IaC | Terraform, Terragrunt |
+| Component | Technology |
+|-----------|------------|
+| Frontend | React 19, Vite, TypeScript, Tailwind CSS |
+| Video Player | hls.js |
+| Authentication | AWS Cognito, Google OAuth |
+| Backend | AWS Lambda (Python 3.11), API Gateway |
+| Video Streaming | AWS Kinesis Video Streams |
+| Hosting | AWS S3, CloudFront |
+| Infrastructure | Terraform, Terragrunt |
 
 ## Project Structure
 
 ```
 bagacam/
-├── app/                 # React frontend
-├── backend/             # Lambda functions
-├── infrastructure/      # Terraform modules
-└── scripts/             # Development utilities
+├── app/                    # React frontend (Vite)
+│   ├── components/         # UI components (VideoPlayer, Dashboard, etc.)
+│   ├── services/           # API clients
+│   ├── config/             # Amplify configuration
+│   └── .env.example        # Environment template
+├── backend/                # Lambda functions (Python)
+│   └── src/handlers/       # Lambda handlers
+├── infrastructure/         # Terraform/Terragrunt IaC
+│   ├── modules/            # Reusable Terraform modules
+│   └── environments/       # Environment-specific config
+└── scripts/                # Development utilities
 ```
 
-## Local Development
+## Quick Start
 
 ### Prerequisites
 
-- Node.js 18+
-- Python 3.11+
-- AWS CLI configured
-- Raspberry Pi streaming to KVS
+- Node.js 20+
+- AWS CLI configured with appropriate permissions
+- (Optional) Raspberry Pi streaming to Kinesis Video Streams
 
-### Setup
+### Local Development
+
+1. **Install dependencies**:
+   ```bash
+   cd app && npm install
+   cd ../scripts && npm install
+   ```
+
+2. **Configure environment**:
+   ```bash
+   cp app/.env.example app/.env.local
+   # Edit app/.env.local with your configuration
+   ```
+
+3. **Start development server**:
+   ```bash
+   # Terminal 1: Start KVS proxy (optional, for local video testing)
+   cd scripts && npm run proxy
+
+   # Terminal 2: Start frontend
+   cd app && npm run dev
+   ```
+
+4. Open http://localhost:5173
+
+### Build for Production
 
 ```bash
-# Frontend
-cd app && npm install && npm run dev
-
-# KVS Proxy (optional)
-cd scripts && npm install && npm run proxy
-
-# Backend tests
-cd backend && pip install -r requirements.txt && pytest
-```
-
-The app runs at http://localhost:3000
-
-### Environment Variables
-
-Create `app/.env.local`:
-
-```env
-VITE_KVS_STREAM_NAME=raspberry-pi-stream
-VITE_API_BASE_URL=
+cd app
+npm run build
 ```
 
 ## Deployment
 
-Infrastructure is deployed via Terragrunt:
+Infrastructure is deployed via AWS CodePipeline triggered by GitHub pushes.
 
-```bash
-cd infrastructure/environments/dev/<module>
-terragrunt plan
-terragrunt apply
-```
+**Deployment Order:**
+1. KMS (encryption keys)
+2. SSM (configuration)
+3. Cognito (authentication)
+4. ACM (SSL certificates)
+5. Lambda (backend)
+6. API Gateway
+7. Frontend Hosting (S3 + CloudFront + CodePipeline)
 
-Deploy modules in order: `kms` → `cognito` → `lambda` → `apigateway` → `frontend-hosting`
+See `infrastructure/` for Terragrunt configurations.
 
-### Production Build
+## License
 
-```bash
-cd app
-npm run build  # Output: app/dist/
-```
+MIT License - see [LICENSE](LICENSE) for details.

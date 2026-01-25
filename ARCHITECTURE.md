@@ -2,154 +2,227 @@
 
 ## Overview
 
-BagaCam is a serverless video streaming application that enables live and time-travel playback from a Raspberry Pi camera using AWS managed services.
+BagaCam is a serverless video streaming application for live and time-travel playback from a Raspberry Pi camera. Built with React and AWS services.
 
 ## System Architecture
 
 ```mermaid
 flowchart TD
     subgraph Client
-        Browser[Web Browser<br/>React + hls.js]
+        Browser[Web Browser]
     end
 
-    subgraph AWS Cloud
-        subgraph Edge
-            CDN[CloudFront]
-            S3[S3 Static Hosting]
+    subgraph AWS["AWS Cloud"]
+        subgraph Frontend
+            CF[CloudFront CDN]
+            S3[S3 Bucket]
         end
 
         subgraph Auth
-            Cognito[Cognito<br/>Google OAuth]
+            Cognito[Cognito User Pool]
+            Google[Google OAuth]
         end
 
         subgraph API
-            APIGW[API Gateway]
-            Lambda[Lambda<br/>Python]
+            APIGW[API Gateway HTTP]
+            Lambda[Lambda Functions]
         end
 
         subgraph Video
-            KVS[Kinesis Video Streams<br/>24h Archive]
+            KVS[Kinesis Video Streams]
         end
     end
 
-    subgraph Edge Device
-        RPi[Raspberry Pi<br/>Camera]
+    subgraph Device
+        Pi[Raspberry Pi Camera]
     end
 
-    Browser -->|Static Assets| CDN
-    CDN --> S3
-    Browser <-->|OAuth| Cognito
-    Browser -->|REST API| APIGW
+    Browser --> CF
+    CF --> S3
+    Browser --> Cognito
+    Google --> Cognito
+    Browser --> APIGW
     APIGW --> Lambda
-    Lambda -->|Get Stream URL| KVS
-    KVS -->|HLS Video| Browser
-    RPi -->|H.264 Stream| KVS
+    Lambda --> KVS
+    Pi --> KVS
 
     classDef client fill:#dbeafe,stroke:#1e40af,color:#1e3a8a
-    classDef edge fill:#fef3c7,stroke:#b45309,color:#78350f
-    classDef auth fill:#ede9fe,stroke:#6d28d9,color:#4c1d95
-    classDef api fill:#d1fae5,stroke:#047857,color:#064e3b
-    classDef video fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
-    classDef device fill:#e0e7ff,stroke:#4338ca,color:#312e81
+    classDef aws fill:#fef3c7,stroke:#b45309,color:#78350f
+    classDef device fill:#d1fae5,stroke:#047857,color:#064e3b
 
     class Browser client
-    class CDN,S3 edge
-    class Cognito auth
-    class APIGW,Lambda api
-    class KVS video
-    class RPi device
+    class CF,S3,Cognito,Google,APIGW,Lambda,KVS aws
+    class Pi device
 ```
 
-## Request Flow
+## User Flow
 
 ```mermaid
 sequenceDiagram
     participant User
     participant App as React App
-    participant API as Lambda
-    participant KVS as Kinesis Video
+    participant Cognito
+    participant API as API Gateway
+    participant Lambda
+    participant KVS
 
-    User->>App: Click Play
-    App->>API: Request stream URL (JWT)
-    API->>KVS: GetHLSStreamingSessionURL
-    KVS-->>API: HLS URL
-    API-->>App: Stream URL
-    App->>KVS: Load HLS manifest
-    KVS-->>App: Video segments
-    App->>User: Display video
+    User->>App: Open application
+    App->>Cognito: Check authentication
+    alt Not authenticated
+        Cognito->>User: Redirect to Google OAuth
+        User->>Cognito: Complete sign-in
+        Cognito->>App: Return JWT tokens
+    end
+    App->>API: Request stream URL (with JWT)
+    API->>Lambda: Validate and process
+    Lambda->>KVS: Get HLS session URL
+    KVS-->>Lambda: Return streaming URL
+    Lambda-->>API: Return URL
+    API-->>App: HLS streaming URL
+    App->>User: Play video stream
+```
+
+## Data Flow
+
+```mermaid
+flowchart LR
+    subgraph Input
+        Camera[Pi Camera]
+    end
+
+    subgraph Ingest
+        KVS[(Kinesis Video Streams)]
+    end
+
+    subgraph Process
+        Lambda[Lambda]
+    end
+
+    subgraph Deliver
+        HLS[HLS Player]
+    end
+
+    Camera -->|RTSP| KVS
+    KVS -->|GetHLSStreamingSessionURL| Lambda
+    Lambda -->|HLS URL| HLS
+
+    classDef input fill:#d1fae5,stroke:#047857
+    classDef process fill:#fef3c7,stroke:#b45309
+    classDef deliver fill:#dbeafe,stroke:#1e40af
+
+    class Camera input
+    class KVS,Lambda process
+    class HLS deliver
 ```
 
 ## Technology Stack
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS |
-| Video | hls.js, HLS Protocol |
-| Auth | AWS Cognito, Google OAuth |
-| API | API Gateway HTTP, Lambda (Python) |
-| Video Storage | Kinesis Video Streams |
-| Hosting | S3, CloudFront |
-| IaC | Terraform, Terragrunt |
+| Frontend | React 19, Vite, TypeScript, Tailwind CSS |
+| Video Player | hls.js |
+| Authentication | AWS Cognito, Google OAuth |
+| API | AWS API Gateway (HTTP), Lambda (Python) |
+| Video Streaming | AWS Kinesis Video Streams |
+| Hosting | AWS S3, CloudFront |
+| Infrastructure | Terraform, Terragrunt, SOPS |
 
-## Key Features
+## Infrastructure Components
 
-| Feature | Implementation |
-|---------|---------------|
-| Live Streaming | HLS via Kinesis Video Streams |
-| Time-Travel | ON_DEMAND playback mode (1-72h history) |
-| Authentication | Google OAuth via Cognito |
-| Global Delivery | CloudFront CDN |
-| Serverless | Lambda functions, pay-per-use |
+### Frontend
+- **S3**: Static asset hosting for React app build artifacts
+- **CloudFront**: CDN distribution with HTTPS via ACM certificate
 
-## Project Structure
+### Authentication
+- **Cognito**: User pool with Google OAuth SSO
+- **JWT Tokens**: Access (60 min), Refresh (30 days)
 
-```
-bagacam/
-├── app/                      # React frontend
-│   ├── src/
-│   │   ├── components/       # UI components
-│   │   ├── services/         # API clients
-│   │   └── App.tsx
-│   └── package.json
-├── backend/                  # Lambda functions
-│   └── src/handlers/
-└── infrastructure/           # Terraform modules
-    ├── modules/
-    └── environments/dev/
-```
+### Backend API
+- **API Gateway (HTTP API)**: RESTful endpoints with JWT authorization
+- **Lambda Functions**: Python 3.11 handlers
 
-## Infrastructure Modules
+### Video Streaming
+- **Kinesis Video Streams**: 24-hour retention
+- **Protocols**: HLS for browser playback
+- **Features**: Live and time-travel playback
 
-| Module | Purpose |
-|--------|---------|
-| `cognito` | User authentication |
-| `apigateway-http` | REST API endpoints |
-| `lambda` | Backend functions |
-| `kinesis-video-stream` | Video ingestion |
-| `frontend-hosting` | S3 + CloudFront |
-| `kms` | Encryption keys |
+### Infrastructure as Code
+- **Terraform**: Infrastructure modules in `/infrastructure/modules/`
+- **Terragrunt**: Environment configurations
+- **SOPS**: Secret encryption with AWS KMS
 
-## Local Development
+## Local Development Setup
 
+### Prerequisites
 ```bash
-# Frontend
-cd app && npm install && npm run dev
-
-# Backend tests
-cd backend && pip install -r requirements.txt && pytest
-
-# KVS Proxy (optional)
-cd scripts && npm install && npm run proxy
+# Install Node.js 18+, Python 3.9+, AWS CLI
+# Configure AWS credentials with KVS, Lambda, and DynamoDB permissions
 ```
 
-## Deployment
-
-Deploy modules in order via Terragrunt:
-
+### Frontend Development
 ```bash
-cd infrastructure/environments/dev/<module>
-terragrunt plan
-terragrunt apply
+cd app
+npm install
+npm run dev  # Runs on http://localhost:3000
 ```
 
-Order: `kms` → `cognito` → `lambda` → `apigateway` → `frontend-hosting`
+### Backend Development
+```bash
+cd backend
+pip install -r requirements.txt
+pytest  # Run unit tests with moto mocking
+```
+
+### Local KVS Proxy (Optional)
+```bash
+cd scripts
+npm install
+npm run proxy  # Proxies KVS API calls for local testing
+```
+
+### Environment Variables
+Create `app/.env.local`:
+```env
+VITE_KVS_STREAM_NAME=raspberry-pi-stream
+VITE_API_ENDPOINT=https://your-api-gateway-url
+VITE_COGNITO_USER_POOL_ID=your-pool-id
+VITE_COGNITO_CLIENT_ID=your-client-id
+```
+
+## Deployment Process
+
+### Infrastructure Deployment
+```bash
+cd infrastructure/environments/dev/<component>
+terragrunt plan   # Preview changes
+terragrunt apply  # Deploy infrastructure
+```
+
+Deploy in order:
+1. `kms` - Encryption keys
+2. `ssm` - Configuration parameters
+3. `cognito` - Authentication
+4. `acm` - SSL certificates
+5. `lambda` - Backend functions
+6. `api_gw` - API Gateway
+7. `frontend-hosting` - S3 + CloudFront
+
+### Frontend Deployment
+```bash
+cd app
+npm run build  # Creates production build in dist/
+# Upload dist/ to S3 bucket (automated via CodeBuild in prod)
+# Invalidate CloudFront cache if needed
+```
+
+### Backend Deployment
+```bash
+# Lambda functions deployed automatically via Terraform
+# Code packaged from backend/src/handlers/<function>/
+terragrunt apply  # In infrastructure/environments/dev/lambda/
+```
+
+## Key URLs & Resources
+- **CloudFront URL**: Distributed via Terraform outputs
+- **API Endpoint**: `https://<api-id>.execute-api.<region>.amazonaws.com`
+- **KVS Console**: AWS Console → Kinesis Video Streams → raspberry-pi-stream

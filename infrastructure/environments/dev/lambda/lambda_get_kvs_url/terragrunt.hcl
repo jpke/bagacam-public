@@ -54,6 +54,9 @@ inputs = {
   environment_variables = {
     # DEFAULT_KVS_STREAM_NAME = dependency.kvs_stream.outputs.stream_name
     DEFAULT_KVS_STREAM_NAME = local.kvs_stream.stream_name
+    # CORS: Restrict to allowed origins only (comma-separated list)
+    # This prevents cross-origin requests from unauthorized domains
+    ALLOWED_ORIGINS = "https://${local.secrets.domain}"
   }
 
   policy_statements = [

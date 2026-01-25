@@ -150,4 +150,4 @@ tags:
   Project: "baga"
   Environment: "{{ environment }}"
   ManagedBy: "terraform"
-  Owner: "joshuaearnest"
+  Owner: "YOUR_NAME"

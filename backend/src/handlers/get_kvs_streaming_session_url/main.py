@@ -9,7 +9,46 @@ from botocore.exceptions import ClientError
 logger = Logger(service="get-kvs-streaming-url")
 tracer = Tracer(service="get-kvs-streaming-url")
 
-DEFAULT_STREAM_NAME = os.environ.get("DEFAULT_KVS_STREAM_NAME", "baseline-app-dev-default-stream")
+DEFAULT_STREAM_NAME = os.environ.get("DEFAULT_KVS_STREAM_NAME", "raspberry-pi-stream")
+
+# CORS Configuration - restrict to allowed origins only
+# Set ALLOWED_ORIGINS as comma-separated list in environment variables
+# Example: "https://example.com,https://www.example.com"
+ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "").split(",")
+ALLOWED_ORIGINS = [origin.strip() for origin in ALLOWED_ORIGINS if origin.strip()]
+
+
+def get_cors_headers(event):
+    """
+    Return CORS headers with origin validation.
+    Only returns Access-Control-Allow-Origin if the request origin is in the allowed list.
+    """
+    headers = {
+        "Content-Type": "application/json",
+        "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+        "Access-Control-Allow-Methods": "GET,OPTIONS"
+    }
+
+    # Get the request origin
+    request_origin = None
+    if "headers" in event:
+        # Headers can be lowercase or mixed case depending on API Gateway configuration
+        request_origin = event["headers"].get("origin") or event["headers"].get("Origin")
+
+    # Only add Access-Control-Allow-Origin if origin is in allowed list
+    if request_origin and ALLOWED_ORIGINS:
+        if request_origin in ALLOWED_ORIGINS:
+            headers["Access-Control-Allow-Origin"] = request_origin
+            headers["Access-Control-Allow-Credentials"] = "true"
+        else:
+            logger.warning(f"Origin not allowed: {request_origin}")
+    elif not ALLOWED_ORIGINS:
+        # If no allowed origins configured, log warning but allow for backwards compatibility
+        # This should be configured in production
+        logger.warning("ALLOWED_ORIGINS not configured - CORS is permissive")
+        headers["Access-Control-Allow-Origin"] = "*"
+
+    return headers
 
 @logger.inject_lambda_context
 @tracer.capture_lambda_handler
@@ -26,12 +65,7 @@ def handler(event, context: LambdaContext):
             logger.error(f"Missing authorization data: {str(e)}")
             return {
                 "statusCode": 401,
-                "headers": {
-                    "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
-                    "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-                    "Access-Control-Allow-Methods": "GET,OPTIONS"
-                },
+                "headers": get_cors_headers(event),
                 "body": json.dumps({"message": "Unauthorized - missing required claims"})
             }
         
@@ -63,25 +97,15 @@ def handler(event, context: LambdaContext):
                 logger.error(f"Stream not found: {stream_name}")
                 return {
                     "statusCode": 404,
-                    "headers": {
-                        "Content-Type": "application/json",
-                        "Access-Control-Allow-Origin": "*",
-                        "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-                        "Access-Control-Allow-Methods": "GET,OPTIONS"
-                    },
+                    "headers": get_cors_headers(event),
                     "body": json.dumps({"message": f"Stream not found: {stream_name}"})
                 }
             else:
                 logger.error(f"Error getting data endpoint: {str(e)}")
                 return {
                     "statusCode": 500,
-                    "headers": {
-                        "Content-Type": "application/json",
-                        "Access-Control-Allow-Origin": "*",
-                        "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-                        "Access-Control-Allow-Methods": "GET,OPTIONS"
-                    },
-                    "body": json.dumps({"message": "Error getting data endpoint", "details": str(e)})
+                    "headers": get_cors_headers(event),
+                    "body": json.dumps({"message": "Error getting data endpoint"})
                 }
         
         # Create KVS archived media client with the data endpoint
@@ -138,12 +162,7 @@ def handler(event, context: LambdaContext):
 
             return {
                 "statusCode": 200,
-                "headers": {
-                    "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*",
-                    "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-                    "Access-Control-Allow-Methods": "GET,OPTIONS"
-                },
+                "headers": get_cors_headers(event),
                 "body": json.dumps({
                     "streamingUrl": streaming_url,
                     "streamName": stream_name,
@@ -161,24 +180,14 @@ def handler(event, context: LambdaContext):
             if error_code == "ResourceNotFoundException":
                 return {
                     "statusCode": 404,
-                    "headers": {
-                        "Content-Type": "application/json",
-                        "Access-Control-Allow-Origin": "*",
-                        "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-                        "Access-Control-Allow-Methods": "GET,OPTIONS"
-                    },
+                    "headers": get_cors_headers(event),
                     "body": json.dumps({"message": f"No media available for stream: {stream_name}"})
                 }
             else:
                 return {
                     "statusCode": 500,
-                    "headers": {
-                        "Content-Type": "application/json",
-                        "Access-Control-Allow-Origin": "*",
-                        "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-                        "Access-Control-Allow-Methods": "GET,OPTIONS"
-                    },
-                    "body": json.dumps({"message": "Error getting streaming URL", "details": str(e)})
+                    "headers": get_cors_headers(event),
+                    "body": json.dumps({"message": "Error getting streaming URL"})
                 }
             
     except Exception as e:
@@ -187,11 +196,6 @@ def handler(event, context: LambdaContext):
         logger.error(traceback.format_exc())
         return {
             "statusCode": 500,
-            "headers": {
-                "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*",
-                "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-                "Access-Control-Allow-Methods": "GET,OPTIONS"
-            },
-            "body": json.dumps({"message": "Internal server error", "details": str(e)})
+            "headers": get_cors_headers(event),
+            "body": json.dumps({"message": "Internal server error"})
         } 
