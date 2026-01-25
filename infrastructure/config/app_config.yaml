@@ -1,5 +1,5 @@
 # BagaCam Infrastructure Configuration
-# Copy this file to app_config.yaml and fill in your values
+# This file contains all infrastructure-specific settings
 
 # Application Information
 app:
@@ -14,7 +14,7 @@ aws:
 
 # Remote State Configuration
 remote_state:
-  bucket: "your-remote-state-bucket"
+  bucket: "jke5-remote-state-bucket"
   dynamodb_table: "terraform-locks"
   bucket_region: "us-east-1"
   encryption: true
@@ -22,8 +22,8 @@ remote_state:
 # Domain and DNS Configuration
 domain:
   hosted_zone: "example.com"
-  frontend_subdomain: "webcam"
-  api_subdomain: "api-webcam"
+  frontend_subdomain: "rutabaga"
+  api_subdomain: "api-rutabaga"
 
 # Cognito Configuration
 cognito:
@@ -43,10 +43,14 @@ cognito:
     email_verification_message: "Your verification code is {####}"
     email_verification_subject: "BagaCam - Your verification code"
 
-  # Social providers (Google OAuth only)
+  # Social providers
   social_providers:
     google:
       enabled: true
+    facebook:
+      enabled: false
+    apple:
+      enabled: false
 
 # API Gateway Configuration
 api_gateway:
@@ -117,6 +121,7 @@ ssm:
   parameters: {}
 
 # Kinesis Video Streams Configuration
+# Note: The KVS stream is managed separately in aws_iac/terragrunt/kvs
 kinesis_video:
   stream_name: "raspberry-pi-stream"
   data_retention_in_hours: 24
@@ -145,4 +150,4 @@ tags:
   Project: "baga"
   Environment: "{{ environment }}"
   ManagedBy: "terraform"
-  Owner: "your-name"
+  Owner: "joshuaearnest"
