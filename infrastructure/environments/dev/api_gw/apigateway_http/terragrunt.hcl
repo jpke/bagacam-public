@@ -23,10 +23,6 @@ dependency "cognito" {
   config_path = "../../cognito"
 }
 
-dependency "lambda_health" {
-  config_path = "../../lambda/lambda_health"
-}
-
 dependency "acm" {
   config_path = "../../acm"
 }
@@ -54,13 +50,7 @@ inputs = {
   certificate_arn = dependency.acm.outputs.certificate_arn
   route53_zone_id = local.secrets.domain_hosted_zone
 
-  routes = [
-    {
-      route_key            = "GET /health"
-      lambda_invoke_arn    = dependency.lambda_health.outputs.function_invoke_arn
-      lambda_function_name = dependency.lambda_health.outputs.function_name
-    }
-  ]
+  routes = []
 
   tags = {
     Environment = local.environment

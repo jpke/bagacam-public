@@ -45,6 +45,19 @@ const AWS_REGION = process.env.AWS_REGION || 'us-east-1';
 const DEFAULT_STREAM_NAME = process.env.KVS_STREAM_NAME || 'raspberry-pi-stream';
 
 /**
+ * Validates the stream name to prevent injection attacks and ensure AWS compliance.
+ * AWS Stream names must:
+ * - Be 1-256 characters long
+ * - Contain only alphanumeric characters, hyphens, underscores, and periods
+ */
+function isValidStreamName(name) {
+  if (!name || typeof name !== 'string') return false;
+  if (name.length < 1 || name.length > 256) return false;
+  // Regex: alphanumeric, hyphen, underscore, period
+  return /^[a-zA-Z0-9_.-]+$/.test(name);
+}
+
+/**
  * Get HLS streaming URL for live or historical playback
  * @param {string} streamName - Name of the KVS stream
  * @param {Object} options - Optional parameters for historical playback
@@ -153,6 +166,16 @@ const server = http.createServer(async (req, res) => {
 
     console.log(`Requesting streaming URL for stream: ${streamName}`);
 
+    // Security: Input Validation
+    if (!isValidStreamName(streamName)) {
+      console.error(`Invalid stream name detected: ${streamName}`);
+      sendJson(res, 400, {
+        message: 'Invalid stream name. Must be alphanumeric, hyphen, underscore, or period.',
+        error: 'ValidationError'
+      });
+      return;
+    }
+
     // Build options for historical playback
     const options = {};
     if (startTimestamp && endTimestamp) {
@@ -169,13 +192,14 @@ const server = http.createServer(async (req, res) => {
 
       if (error.name === 'ResourceNotFoundException') {
         sendJson(res, 404, {
-          message: `Stream not found: ${streamName}`,
+          message: 'Stream not found',
           error: 'ResourceNotFoundException',
         });
       } else {
+        // Security: Mask internal error details
         sendJson(res, 500, {
           message: 'Error getting streaming URL',
-          error: error.message,
+          error: 'InternalServerError',
         });
       }
     }

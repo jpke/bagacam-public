@@ -17,16 +17,17 @@ locals {
   lambda_src_path  = "${get_parent_terragrunt_dir()}/../backend/src/handlers/get_kvs_streaming_session_url"
   lambda_dist_path = "${get_parent_terragrunt_dir()}/../backend/dist"
   lambda_zip_path  = "${local.lambda_dist_path}/get_kvs_streaming_session_url.zip"
-
-  kvs_stream = {
-    stream_name = "raspberry-pi-stream"
-    stream_arn  = local.secrets.kvs_stream_arn
-  }
 }
 
-# dependency "kvs_stream" {
-#   config_path = "../kvs_default_stream"
-# }
+dependency "kvs_stream" {
+  config_path = "../../kvs"
+
+  mock_outputs = {
+    stream_arn  = "arn:aws:kinesisvideo:us-east-1:123456789012:stream/mock-stream/1234567890"
+    stream_name = "mock-stream"
+  }
+  mock_outputs_allowed_terraform_commands = ["plan", "validate"]
+}
 
 terraform {
   source = "${get_parent_terragrunt_dir()}/modules//lambda"
@@ -52,8 +53,7 @@ inputs = {
   architecture = "arm64"
 
   environment_variables = {
-    # DEFAULT_KVS_STREAM_NAME = dependency.kvs_stream.outputs.stream_name
-    DEFAULT_KVS_STREAM_NAME = local.kvs_stream.stream_name
+    DEFAULT_KVS_STREAM_NAME = dependency.kvs_stream.outputs.stream_name
     # CORS: Restrict to allowed origins only (comma-separated list)
     # This prevents cross-origin requests from unauthorized domains
     ALLOWED_ORIGINS = "https://${local.secrets.domain}"
@@ -78,8 +78,7 @@ inputs = {
         "kinesisvideo:GetDASHStreamingSessionURL"
       ]
       Resource = [
-        # dependency.kvs_stream.outputs.stream_arn
-        local.kvs_stream.stream_arn
+        dependency.kvs_stream.outputs.stream_arn
       ]
       Condition = {}
     }
@@ -95,4 +94,4 @@ inputs = {
     ManagedBy   = "terragrunt"
     Project     = local.app_name
   }
-} 
+}

@@ -9,6 +9,8 @@ locals {
   lambda_source_files = var.local_build_enabled && var.source_dir != null ? fileset(var.source_dir, "**") : []
   lambda_source_hash  = var.local_build_enabled && var.source_dir != null ? sha256(join("|", [for f in local.lambda_source_files : filesha256("${var.source_dir}/${f}")])) : "not-enabled"
   lambda_image_tag    = local.lambda_source_hash
+  # Map Lambda architecture to Docker platform
+  docker_platform     = var.architecture == "arm64" ? "linux/arm64" : "linux/amd64"
 }
 
 # Add ECR repository for Lambda image
@@ -25,6 +27,7 @@ resource "null_resource" "build_and_push_lambda_image" {
   triggers = {
     source_files_hash = local.lambda_source_hash
     build_script_hash = var.build_script != null ? sha256(var.build_script) : "no-script-provided"
+    architecture      = var.architecture
   }
 
   provisioner "local-exec" {
@@ -35,7 +38,7 @@ resource "null_resource" "build_and_push_lambda_image" {
       IMAGE_TAG="${local.lambda_image_tag}"
       IMAGE_NAME="${aws_ecr_repository.lambda_repo.repository_url}:$IMAGE_TAG"
       echo "Building Lambda Docker image for ${var.function_name} with tag $IMAGE_TAG..."
-      docker build -t $IMAGE_NAME $SRC_DIR
+      docker build --platform ${local.docker_platform} -t $IMAGE_NAME $SRC_DIR
       aws ecr get-login-password --region $(aws configure get region) | docker login --username AWS --password-stdin ${aws_ecr_repository.lambda_repo.repository_url}
       docker push $IMAGE_NAME
       echo "Lambda Docker image pushed to $IMAGE_NAME"

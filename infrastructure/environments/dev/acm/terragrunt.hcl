@@ -26,12 +26,9 @@ inputs = {
   ]
   route53_zone_id = local.secrets.domain_hosted_zone
 
-  # Use tags from configuration system with additional service-specific tags
+  # Use only service-specific tags (Environment, ManagedBy, Project come from provider default_tags)
   tags = {
-    Environment = local.env_vars.locals.environment
-    Service     = "ssl-certificate"
-    ManagedBy   = "terragrunt"
-    Project     = local.root_config.inputs.project_name
-    Purpose     = "Multi-domain certificate for frontend API and auth"
+    Service = "ssl-certificate"
+    Purpose = "Multi-domain certificate for frontend API and auth"
   }
 } 
