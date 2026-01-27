@@ -1,0 +1,32 @@
+# BagaCam Infrastructure Configuration
+# Copy this file to app_config.yaml and update with your values
+
+# Application Information
+app:
+  name: "baga"
+
+# AWS Configuration
+aws:
+  region: "us-east-1"
+
+# Remote State Configuration
+remote_state:
+  bucket: "your-terraform-state-bucket"
+  dynamodb_table: "terraform-locks"
+  bucket_region: "us-east-1"
+
+# Domain Configuration
+domain:
+  hosted_zone: "example.com"
+  frontend_subdomain: "baga"
+  api_subdomain: "api-baga"
+
+# Kinesis Video Streams
+kinesis_video:
+  stream_name: "your-stream-name"
+  data_retention_in_hours: 24
+
+# Tags
+tags:
+  Project: "baga"
+  Owner: "your-name"
